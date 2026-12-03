@@ -2,7 +2,7 @@
 // Replies as soon as the booking is saved (about one database round trip after the checks);
 // the Razorpay advance link and the WhatsApps are prepared right after (GET /api/pay-link).
 import { waitUntil } from '@vercel/functions';
-import { createBooking, quote } from '../lib/booking';
+import { createBooking, quote, recentDuplicate } from '../lib/booking';
 import { getSettings } from '../lib/db';
 import { ipHash, route } from '../lib/http';
 import { payToken } from '../lib/pay-token';
@@ -19,6 +19,16 @@ export default route({ methods: ['POST'], cors: true }, async (req, res) => {
     getSettings(),
     quote(input),
   ]);
+
+  // the same booking sent twice (double tap / retry) → answer with the first one, nothing new is made
+  const dup = await recentDuplicate(input);
+  if (dup) {
+    const advance = dup.advance_amount ?? 0;
+    return res.status(200).json({
+      ok: true, bookingId: dup.id, fare: dup.fare, advanceAmount: advance, paymentLink: null,
+      payToken: advance > 0 ? payToken(dup.id) : null, duplicate: true,
+    });
+  }
 
   const result = await createBooking(input, settings, ip, q);
   waitUntil(result.afterReply);

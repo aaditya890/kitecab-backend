@@ -7,7 +7,7 @@ import { advanceFor, priceFor, roundTripFare } from '../lib/pricing';
 import { verifyWebhookSignature } from '../lib/razorpay';
 import { bookingInput, enquiryInput, mobile } from '../lib/validate';
 import {
-  adminAdvancePaid, adminBooking, adminEnquiry, customerAdvancePaid, customerBooking, driverAssigned, msg91Payload,
+  adminAdvancePaid, adminBooking, adminEnquiry, customerAdvancePaid, customerBooking, customerBookingNoLink, driverAssigned, msg91Payload,
   redirectForTesting,
 } from '../lib/whatsapp';
 
@@ -15,7 +15,7 @@ const settings: Settings = {
   advance_percent: 20,
   whatsapp_sender: '919009611602',
   whatsapp_namespace: '5f6d7b38_402c_4432_b048_6a2ad7492956',
-  admin_whatsapp_numbers: ['918187962796', '916263676216', '918963952633'],
+  admin_whatsapp_numbers: ['918187962796', '916263676216'],
   booking_open: true,
 };
 
@@ -48,59 +48,69 @@ test('advance = 20% rounded like the legacy API', () => {
   assert.equal(advanceFor(1150, 20), 230);
 });
 
-// ---------- WhatsApp payloads (kc_* templates) ----------
+// ---------- WhatsApp payloads (owner's emoji templates) ----------
 test('msg91 payload has the exact bulk API shape', () => {
   const p = msg91Payload(settings, adminBooking(settings, booking));
   assert.deepEqual(Object.keys(p), ['integrated_number', 'content_type', 'payload']);
   assert.equal(p.integrated_number, '919009611602');
-  assert.equal(p.payload.template.name, 'kc_booking_admin');
+  assert.equal(p.payload.template.name, 'admin_booking_enquiry');
   assert.deepEqual(p.payload.template.language, { code: 'en', policy: 'deterministic' });
   assert.equal(p.payload.template.namespace, '5f6d7b38_402c_4432_b048_6a2ad7492956');
   assert.deepEqual(p.payload.template.to_and_components[0].to, settings.admin_whatsapp_numbers);
 });
 
-test('kc_booking_admin: 10 fields in template order', () => {
+test('admin_booking_enquiry: 13 fields in template order', () => {
   const c = adminBooking(settings, booking).components;
   assert.deepEqual(Object.values(c).map((v) => v.value), [
-    '999970', 'Test User', '9876543210', 'One way, Sedan', 'Raipur to Bilaspur', 'Telibandha',
-    '24 Sep 2026, 6:30 PM', '2', '2,200', '440',
+    '999970', 'Test User', 'One way', 'Sedan', 'Raipur', 'Bilaspur', 'Telibandha',
+    '24 Sep 2026', '6:30 PM', '9876543210', 't@example.com', '2', '2,200',
   ]);
 });
 
-test('kc_booking_customer: 8 fields + pay button', () => {
+test('customer_booking_enquiry: 10 fields + pay button', () => {
   const m = customerBooking(booking, 'https://rzp.io/rzp/AbC12');
-  assert.equal(m.template, 'kc_booking_customer');
+  assert.equal(m.template, 'customer_booking_enquiry');
   assert.deepEqual(m.to, ['919876543210']);
-  assert.deepEqual(Object.values(m.components).slice(0, 8).map((v) => v.value), [
-    'Test User', '999970', 'One way, Sedan', 'Raipur to Bilaspur', 'Telibandha', '24 Sep 2026, 6:30 PM', '2,200', '440',
+  assert.deepEqual(Object.values(m.components).slice(0, 10).map((v) => v.value), [
+    'Test User', '999970', 'One way', 'Sedan', 'Raipur', 'Bilaspur', 'Telibandha', '24 Sep 2026', '6:30 PM', '2,200',
   ]);
   assert.deepEqual(m.components.button_1, { subtype: 'url', type: 'text', value: 'rzp/AbC12' });
 });
 
-test('local rental: same template, package in the route field', () => {
+test('kc_booking_received: same 10 fields, no button (no advance link)', () => {
+  const m = customerBookingNoLink(booking);
+  assert.equal(m.template, 'kc_booking_received');
+  assert.equal(Object.keys(m.components).length, 10);
+  assert.equal(m.components.button_1, undefined);
+});
+
+test('local rental: rental template, package in the drop field', () => {
   const m = customerBooking({ ...booking, booking_type: 'local-rental', drop_location: null, rental_package: '8hour 80km' },
     'https://rzp.io/rzp/X');
-  assert.equal(m.template, 'kc_booking_customer');
-  assert.equal(m.components.body_3.value, 'Local rental, Sedan');
-  assert.equal(m.components.body_4.value, 'Raipur · 8hour 80km');
+  assert.equal(m.template, 'customer_local_rental_enquiry');
+  assert.equal(m.components.body_3.value, 'Local rental');
+  assert.equal(m.components.body_6.value, '8hour 80km');
 });
 
-test('kc_enquiry_admin: 5 fields, IST time', () => {
+test('admin_enquiry: pickup, drop, mobile, IST date and time', () => {
   const at = new Date('2026-09-24T11:21:00Z'); // 4:51 PM IST
   const c = adminEnquiry(settings, { serviceType: 'oneway', pickup: 'Raipur', dropOrPackage: 'Durg', mobile: '9876543210', at }).components;
-  assert.deepEqual(Object.values(c).map((v) => v.value), ['One way', 'Raipur', 'Durg', '9876543210', '24 Sep, 4:51 PM']);
+  assert.deepEqual(Object.values(c).map((v) => v.value), ['Raipur', 'Durg', '9876543210', '24/09/2026', '04:51 pm']);
 });
 
-test('payment templates: customer 3 fields, admin 5 fields', () => {
+test('payment templates: customer 3 fields, admin 4 fields', () => {
   const p = { customer_name: 'Test User', advance_amount: 420, booking_id: 999970, mobile: '9876543210', razorpay_payment_id: 'pay_ABC' };
-  assert.deepEqual(Object.values(customerAdvancePaid(p).components).map((v) => v.value), ['Test User', '420', '999970']);
-  assert.deepEqual(Object.values(adminAdvancePaid(settings, p).components).map((v) => v.value),
-    ['999970', 'Test User', '9876543210', '420', 'pay_ABC']);
+  const c = customerAdvancePaid(p);
+  assert.equal(c.template, 'customer_advance_payment_enquiry');
+  assert.deepEqual(Object.values(c.components).map((v) => v.value), ['Test User', '420', '999970']);
+  const a = adminAdvancePaid(settings, p);
+  assert.equal(a.template, 'admin_advance_payment_enquiry');
+  assert.deepEqual(Object.values(a.components).map((v) => v.value), ['999970', 'Test User', '9876543210', '420']);
 });
 
-test('kc_driver_assigned: 7 fields to the customer', () => {
+test('kc_driver_details: 7 fields to the customer', () => {
   const m = driverAssigned(booking, { driverName: 'Ramesh', driverMobile: '9000000001', carModel: 'Dzire', carNumber: 'CG04AB1234' });
-  assert.equal(m.template, 'kc_driver_assigned');
+  assert.equal(m.template, 'kc_driver_details');
   assert.deepEqual(m.to, ['919876543210']);
   assert.deepEqual(Object.values(m.components).map((v) => v.value),
     ['Test User', '999970', 'Ramesh', '9000000001', 'Dzire', 'CG04AB1234', '24 Sep 2026, 6:30 PM']);

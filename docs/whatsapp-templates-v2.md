@@ -1,10 +1,39 @@
-# KiteCab WhatsApp templates v2 (MSG91)
+# KiteCab WhatsApp templates (MSG91, number 919009611602)
 
-**Status: all 6 submitted in MSG91 on 7 Nov 2026 (number 919009611602), waiting for Meta approval.**
-The texts below are exactly what was submitted (two were lengthened because Meta rejects
-templates with too many variables for their length).
-Category **Utility**, language **English**. Copy the text exactly; `{{n}}` are variables.
-The old templates keep working until the code is switched to these names after approval.
+## In use since 28 Nov 2026 — the owner's emoji templates
+
+The owner prefers his original short emoji templates, so the code (`lib/whatsapp.ts`) now sends these
+(all approved, also used by the old site). Variable order must match exactly.
+
+| Message | Template | Variables (in order) |
+|---|---|---|
+| Enquiry → admins | `admin_enquiry` | pickup, drop/package, mobile, date (dd/mm/yyyy), time (hh:mm am) |
+| Booking → admins | `admin_booking_enquiry` | id, name, trip type, car, pickup, drop/package, address, date, time, mobile, email, passengers, fare |
+| Booking → customer (one way / round trip) | `customer_booking_enquiry` | name, id, trip type, car, pickup, drop, address, date, time, fare + button `rzp.io/{{1}}` |
+| Booking → customer (local rental) | `customer_local_rental_enquiry` | same 10, package in place of drop + button |
+| Advance paid → customer | `customer_advance_payment_enquiry` | name, advance, id |
+| Advance paid → admins | `admin_advance_payment_enquiry` | id, name, mobile, advance |
+| Driver details → customer | `kc_driver_details` (approved; older `kc_driver_assigned` kept as fallback) | name, id, driver, driver mobile, car model, car number, pickup |
+
+`kc_driver_details` (submitted 28 Nov 2026, approved by 3 Dec 2026, same 7 variables, emoji style + "Call KiteCab" button):
+```
+Hello {{1}} 👋
+
+🚖 Your driver is assigned.
+
+🆔 Booking ID: #{{2}}
+👨‍✈️ Driver: {{3}}
+📞 Mobile: {{4}}
+🚗 Car: {{5}} | {{6}}
+📅 Pickup: {{7}}
+
+😊 Please be ready at the pickup point on time.
+```
+Footer: `Thank you for choosing KiteCab.`
+
+---
+
+## Older kc_* set (approved, kept as a fallback, not used except kc_driver_assigned)
 
 Meta rules that get templates rejected: a variable at the very start or end of the body,
 two variables next to each other, promotional words in a Utility template. The texts below avoid all three.

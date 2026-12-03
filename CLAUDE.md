@@ -53,7 +53,7 @@ Browser ──► kitecab-frontend (static prerendered HTML on S3/CloudFront lat
                      │
                      ├─ Supabase dev project bnpxmvbylebxjgbuxihe (Postgres, RLS, is_admin()/is_staff())
                      ├─ Razorpay payment links (advance payment)
-                     └─ MSG91 WhatsApp templates kc_* (all 6 APPROVED + enabled as of 2026-11-10)
+                     └─ MSG91 WhatsApp: owner's emoji templates (admin_enquiry, admin_booking_enquiry, customer_booking_enquiry, …) since 2026-11-28; see docs/whatsapp-templates-v2.md
 ```
 
 ### Frontend (`kitecab-frontend`)
@@ -148,7 +148,7 @@ Browser ──► kitecab-frontend (static prerendered HTML on S3/CloudFront lat
 - Dev DB is seeded from the backup: 2851 bookings, 1660 customers, 1255 routes, plus enquiries and payments.
 - Test bookings #999972–#999976 exist in dev. #999973 and #999974 are cancelled. #999972 is the user's own test and is still open, with an unpaid link.
 
-## Status / TODO (as of 2026-11-13)
+## Status / TODO (as of 2026-12-03)
 **Done:**
 - Full rebuild of the site, admin panel and API.
 - Backend live on Vercel with keys set.
@@ -157,11 +157,51 @@ Browser ──► kitecab-frontend (static prerendered HTML on S3/CloudFront lat
 - SEO pages and sitemap.
 - Premium admin dashboard, bookings list and enquiries list redesign.
 
-**In progress:** the enquiries list redesign in `admin/pages/enquiries.component.ts`:
-- Compact table, chips tabs, filter bar.
-- No-name leads show the mobile number as the title.
-- The "By" column shows initials plus first name.
-- Committed (4fef4b7) but not yet checked in the browser. Open `/admin/enquiries` at 1280px and confirm there is no horizontal scroll.
+**Done 2026-11-28:** all remaining admin pages now use the bookings-list style:
+- Customers (sort chips, side panel with trips + "New booking"), Payments (status chips with counts, copy pending link), Activity log (grouped by day, action pills), Routes & fares, Locations (on/off switches, featured star), Drivers & cars (summary tiles, expiry pills), Staff (6 columns), Rental & round trip (Save enabled only after a change, live example), Settings.
+- New shared UI in `admin/ui/`: `kc-search`, `kc-page-head`, `kc-export`. New CSS in `styles.css`: `kc-adm-filter/cell-input/pill/switch/switch-on/card-head`.
+- Built, 15 tests pass. Checked in the browser at 1280px: no horizontal scroll on any admin page (Drivers/Cars now stack below 2xl).
+- Enquiries tabs cut to 5: Call now, New, Interested (= follow_up), Not interested (+ wrong numbers), All. Booked leads are under All.
+- Booking detail: repeated timeline rows fold into one with ×N; old cancelled/expired payment links are folded behind "+ N old links".
+- `setup-kitecab.bat` in the root: installs Node 22 if missing, `npm install` in both repos (lock files were out of sync, so not `npm ci`), then starts the local API (3000) and `ng serve` (4201). `start-kitecab.bat` only starts both, no install. In dev the admin buttons (resend WhatsApp, links) need the local API on 3000.
+- Env check 2026-11-28: backend `.env` has all keys, Supabase = dev project, Razorpay = LIVE keys, WHATSAPP_TEST_NUMBER empty.
+- WhatsApp test 2026-11-28 against the Vercel backend: enquiry #7646, TEST bookings #999978 (6267363477) and #999979 (9981271327), both got rzp.io links. MSG91 accepted kc_enquiry_admin, kc_booking_admin, kc_booking_customer and kc_driver_assigned (sender 919009611602). Both test bookings were cancelled with their Razorpay links; admin numbers were restored afterwards. On 2026-11-28 the owner removed 918963952633 everywhere (Settings, 001 seed, setup_v2, lib/db.ts defaults) and added 919981271327 in Settings; admin numbers now: 918187962796, 916263676216, 919981271327.
+
+**Also done 2026-11-28 (second round):**
+- WhatsApp: code switched from kc_* to the owner's emoji templates (he prefers them). Mapping in `kitecab-backend/docs/whatsapp-templates-v2.md`. New `kc_driver_details` submitted to Meta; when approved set `DRIVER_TEMPLATE` in `lib/whatsapp.ts`. Backend 22 tests pass. **Not deployed** (not pushed), so Vercel still sends kc_*.
+- Admin lists: every row is a separate white card with a soft shadow on a grey tray (CSS in `styles.css`, `.kc-adm-table`, row states `kc-row-on` / `kc-row-dirty`).
+- Invoice PDF: right-aligned amounts, zebra rows, extra note, thank-you + help banner, rental layout fix. Invoice no. formula unchanged.
+- Vercel env: all 8 keys present for Production + Preview, same names as `.env`.
+
+**Also done 2026-11-28 (third round):**
+- Routes/fares synced from LIVE (read-only) into dev: 1291 routes, 0 differences (36 added, 6 repriced, 3 new places: Amravati (MH), Lanjigarh (OD), Surat (GJ)). Live has a bug: Raipur <-> Pamgarh SUV = Rs 130 (copied as-is, fix in Routes & fares). Rentals already matched.
+- Migration `012_dashboard_top_routes.sql` (top routes leave out cancelled bookings), applied on dev; add it to setup_v2.sql (`python supabase/build-setup.py`).
+- Dashboard conversion capped at 100%. Customer initials ignore brackets. City picker (shared with the website): Enter picks the highlighted/first city instead of submitting the form.
+- Full admin test round on dev: every tab, office booking #999980 (cancelled), lead note on #7646.
+- Office guide doc (tab-wise, Hinglish): https://claude.ai/artifact/GMivDrxXxLuL7BE4xVMNxX
+
+**Done 2026-12-03:**
+- `kc_driver_details` approved; `DRIVER_TEMPLATE` switched to it.
+- New fallback `kc_booking_received` (no pay link, for bookings with 0 advance). Submitted to MSG91/Meta on 2026-12-03, status **pending**. Until approved, a 0-advance booking sends no customer WhatsApp (MSG91 rejects it).
+- Double-click guards: `/booking` returns the same booking if mobile/route/date/type/car repeat within 2 min (`recentDuplicate`); `new-payment-link` reuses a pending link made <60s ago; admin toast `run()` is single-flight; website widget ignores a second submit.
+- Office booking (admin "New booking") now auto-sends like the website: admin alert + payment link to the customer (or `kc_booking_received` when advance is 0). Field order: Name, Mobile, Email, Passengers, then date/time.
+- Booking detail: "WhatsApp messages" box shows ✓ Sent / Not sent yet for customer and admins (from activity_log `action='whatsapp'`); every resend asks "already sent… send again?"; driver card shows if details were sent.
+- Admin numbers: 918187962796, 916263676216, 919981271327 (918963952633 removed everywhere).
+- Testing places `testingPickup` → `testingDrop` exist in dev at Rs 5 (all cars). Remove them before launch.
+- Razorpay new webhook created by the owner (old one kept until launch).
+- Root `git-check.bat` writes `git-report.txt` (uses `git -c safe.directory=…` because the repo folders are owned by an old Windows user); `git-push.bat` commits and pushes both repos without `.env`, pnpm files or `.claude/`.
+- Backend 23 tests pass; frontend build + 15 tests pass.
+
+**Go-live checklist (in order):**
+1. Push frontend + backend to `main` (backend push auto-deploys Vercel with the new templates).
+2. Test the new templates once: `start-kitecab.bat`, make a TEST booking on localhost:4201, check WhatsApp, cancel it.
+3. Payment flow end to end (webhook + paid messages) is untested: owner pays a small TEST link himself, or use Razorpay test keys.
+4. Decide the production DB (new Mumbai project?), run `setup_v2.sql` + `012`, import fresh live data, set Settings (admin numbers, sender, namespace, advance %), staff logins.
+5. Rotate keys (Razorpay secret, MSG91 authkey, Supabase secret) → `.env` + Vercel (Production and Preview) → redeploy.
+6. Launch day: Razorpay webhook to the new URL and remove the old one; `npm run build:data:db`, `npm run build`, S3 upload + CloudFront settings, invalidate.
+7. After launch: cancel test booking #999972; delete testingPickup/testingDrop; bundle is 452 kB vs 440 kB budget.
+
+**Enquiries redesign:** checked in the browser at 1280px on 2026-11-28, no horizontal scroll.
 
 **User must do:**
 - **Razorpay webhook:**
@@ -172,7 +212,6 @@ Browser ──► kitecab-frontend (static prerendered HTML on S3/CloudFront lat
 - Rotate the leaked keys (Razorpay live secret, MSG91 authkey, old Supabase service key) around **December**, then update `.env` and the Vercel env vars.
 
 **Later (ask the user first):**
-- Customers page and other admin lists in the same clean style.
 - AWS S3/CloudFront deploy of the new frontend (this is the launch).
 - Decide the production DB for launch (new project, maybe Mumbai region) and the booking id sequence.
 - Staff user accounts.

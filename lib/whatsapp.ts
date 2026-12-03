@@ -1,4 +1,4 @@
-// MSG91 WhatsApp templates (kc_* set, see docs/whatsapp-templates-v2.md).
+// MSG91 WhatsApp templates (see docs/whatsapp-templates-v2.md).
 // Names, namespace and body_N order must match the templates in MSG91 exactly.
 import { env } from './env';
 import type { Settings } from './db';
@@ -64,44 +64,75 @@ export function enquiryTime(at = new Date()): string {
 
 const money = (n: number | null | undefined) => Number(n ?? 0).toLocaleString('en-IN');
 
-// ---------- the 6 kc_* templates ----------------------------------------
+// ---------- templates ------------------------------------------------------
+// The owner's own emoji templates (approved, also used by the old site) for enquiry,
+// booking and payment messages; kc_driver_assigned for driver details (no old template).
+// Variable order below must match the template text in MSG91 exactly.
 
-/** kc_enquiry_admin: service, pickup, drop/package, mobile, time */
+const typeLabel = (t: string) => TYPE_LABEL[t] ?? t;
+/** Drop for a trip, or the package label for a local rental. */
+const dropText = (b: BookingForMessage) =>
+  b.booking_type === 'local-rental' || !b.drop_location ? (b.rental_package ?? 'Local rental') : b.drop_location;
+
+/** Driver details in the emoji style (approved 2026). Same 7 variables as the older kc_driver_assigned. */
+export const DRIVER_TEMPLATE = 'kc_driver_details';
+
+/** admin_enquiry: pickup, drop/package, mobile, date, time */
 export function adminEnquiry(
   settings: Settings,
   e: { serviceType?: string | null; pickup: string; dropOrPackage: string | null; mobile: string; at?: Date },
 ): TemplateMessage {
+  const at = e.at ?? new Date();
   return {
-    template: 'kc_enquiry_admin',
+    template: 'admin_enquiry',
     to: settings.admin_whatsapp_numbers,
-    components: body([TYPE_LABEL[e.serviceType ?? ''] ?? 'Cab', e.pickup, e.dropOrPackage, e.mobile, enquiryTime(e.at)]),
+    components: body([e.pickup, e.dropOrPackage, e.mobile, istDate(at), istTime(at)]),
   };
 }
 
-/** kc_booking_admin: id, name, mobile, trip+car, route, address, pickup, passengers, fare, advance */
+/** admin_booking_enquiry: id, name, trip, car, pickup, drop, address, date, time, mobile, email, passengers, fare */
 export function adminBooking(settings: Settings, b: BookingForMessage): TemplateMessage {
   return {
-    template: 'kc_booking_admin',
+    template: 'admin_booking_enquiry',
     to: settings.admin_whatsapp_numbers,
     components: body([
-      b.id, b.customer_name, b.mobile, tripAndCar(b), routeText(b), b.pickup_address,
-      pickupText(b), b.passengers, money(b.fare), money(b.advance_amount),
+      b.id, b.customer_name, typeLabel(b.booking_type), b.car_type, b.pickup_location, dropText(b),
+      b.pickup_address, displayDate(b.pickup_date, true), b.pickup_time, b.mobile, b.email, b.passengers,
+      money(b.fare),
     ]),
   };
 }
 
-/** kc_booking_customer: name, id, trip+car, route, address, pickup, fare, advance + Pay button */
+/**
+ * customer_booking_enquiry / customer_local_rental_enquiry:
+ * name, id, trip, car, pickup, drop|package, address, date, time, fare + Pay Advance button
+ */
 export function customerBooking(b: BookingForMessage, paymentLink: string): TemplateMessage {
   return {
-    template: 'kc_booking_customer',
+    template: b.booking_type === 'local-rental' ? 'customer_local_rental_enquiry' : 'customer_booking_enquiry',
     to: [toWhatsApp(b.mobile)],
     components: {
       ...body([
-        b.customer_name, b.id, tripAndCar(b), routeText(b), b.pickup_address,
-        pickupText(b), money(b.fare), money(b.advance_amount),
+        b.customer_name, b.id, typeLabel(b.booking_type), b.car_type, b.pickup_location, dropText(b),
+        b.pickup_address, displayDate(b.pickup_date, true), b.pickup_time, money(b.fare),
       ]),
       button_1: { subtype: 'url', type: 'text', value: payButtonValue(paymentLink) },
     },
+  };
+}
+
+/**
+ * kc_booking_received: the same 10 fields, no Pay button — for a booking with no advance link
+ * (advance 0, or the link could not be made). Until Meta approves it the send simply fails.
+ */
+export function customerBookingNoLink(b: BookingForMessage): TemplateMessage {
+  return {
+    template: 'kc_booking_received',
+    to: [toWhatsApp(b.mobile)],
+    components: body([
+      b.customer_name, b.id, typeLabel(b.booking_type), b.car_type, b.pickup_location, dropText(b),
+      b.pickup_address, displayDate(b.pickup_date, true), b.pickup_time, money(b.fare),
+    ]),
   };
 }
 
@@ -113,31 +144,31 @@ interface PaidDetails {
   razorpay_payment_id?: string | null;
 }
 
-/** kc_payment_customer: name, advance, booking id */
+/** customer_advance_payment_enquiry: name, advance, booking id */
 export function customerAdvancePaid(p: PaidDetails): TemplateMessage {
   return {
-    template: 'kc_payment_customer',
+    template: 'customer_advance_payment_enquiry',
     to: [toWhatsApp(p.mobile)],
     components: body([p.customer_name, money(p.advance_amount), p.booking_id]),
   };
 }
 
-/** kc_payment_admin: id, name, mobile, advance, Razorpay payment id */
+/** admin_advance_payment_enquiry: id, name, mobile, advance */
 export function adminAdvancePaid(settings: Settings, p: PaidDetails): TemplateMessage {
   return {
-    template: 'kc_payment_admin',
+    template: 'admin_advance_payment_enquiry',
     to: settings.admin_whatsapp_numbers,
-    components: body([p.booking_id, p.customer_name, p.mobile, money(p.advance_amount), p.razorpay_payment_id]),
+    components: body([p.booking_id, p.customer_name, p.mobile, money(p.advance_amount)]),
   };
 }
 
-/** kc_driver_assigned: name, id, driver name, driver mobile, car model, car number, pickup */
+/** kc_driver_details: name, id, driver name, driver mobile, car model, car number, pickup */
 export function driverAssigned(
   b: BookingForMessage,
   d: { driverName: string; driverMobile: string; carModel: string | null; carNumber: string | null },
 ): TemplateMessage {
   return {
-    template: 'kc_driver_assigned',
+    template: DRIVER_TEMPLATE,
     to: [toWhatsApp(b.mobile)],
     components: body([b.customer_name, b.id, d.driverName, d.driverMobile, d.carModel, d.carNumber, pickupText(b)]),
   };

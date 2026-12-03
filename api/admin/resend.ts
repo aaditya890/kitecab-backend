@@ -10,7 +10,7 @@ import { db, getSettings, must } from '../../lib/db';
 import { HttpError, route } from '../../lib/http';
 import { advanceFor } from '../../lib/pricing';
 import { cancelPaymentLink, createPaymentLink } from '../../lib/razorpay';
-import { adminBooking, customerBooking, driverAssigned, sendWhatsApp, type BookingForMessage } from '../../lib/whatsapp';
+import { adminBooking, customerBooking, customerBookingNoLink, driverAssigned, sendWhatsApp, type BookingForMessage } from '../../lib/whatsapp';
 
 const input = z.object({
   bookingId: z.number().int().positive(),
@@ -68,12 +68,23 @@ export default route({ methods: ['POST'], cors: true }, async (req, res) => {
 
   if (action === 'customer-whatsapp') {
     const pending = payments.find((p) => p.status === 'PENDING');
-    if (!pending) throw new HttpError(409, 'No unpaid payment link. Create a new link instead.');
+    if (!pending) {
+      const advance = booking.advance_amount ?? advanceFor(Number(booking.fare), settings.advance_percent);
+      if (advance > 0 && !payments.some((p) => p.status === 'PAID'))
+        throw new HttpError(409, 'No unpaid payment link. Create a new link instead.');
+      // nothing to pay online (or already paid): booking details without the Pay button
+      const sent = await sendWhatsApp(settings, customerBookingNoLink(booking));
+      return res.json({ ok: sent, paymentLink: null });
+    }
     const sent = await sendWhatsApp(settings, customerBooking(booking, pending.payment_link));
     return res.json({ ok: sent, paymentLink: pending.payment_link });
   }
 
   // new-payment-link
+  // Double click / retry: a link made in the last 60 s is the one this click asked for — reuse it,
+  // so the customer never gets two links or two WhatsApps.
+  const fresh = payments.find((p) => p.status === 'PENDING' && Date.now() - new Date(p.created_at).getTime() < 60_000);
+  if (fresh) return res.json({ ok: true, reused: true, paymentLink: fresh.payment_link });
   for (const p of payments.filter((p) => p.status === 'PENDING')) {
     await cancelPaymentLink(p.razorpay_payment_link_id);
     await db().from('booking_payments').update({ status: 'CANCELLED' }).eq('id', p.id);

@@ -4,7 +4,7 @@ import { HttpError } from './http';
 import { advanceFor, priceFor, roundTripFare, type RoundTripRate } from './pricing';
 import { createPaymentLink } from './razorpay';
 import type { BookingInput } from './validate';
-import { adminBooking, customerBooking, sendWhatsApp, type BookingForMessage } from './whatsapp';
+import { adminBooking, customerBooking, customerBookingNoLink, sendWhatsApp, type BookingForMessage } from './whatsapp';
 
 export interface Quote {
   fare: number;
@@ -52,6 +52,21 @@ export async function quote(input: BookingInput): Promise<Quote> {
     rentalPackageId: null,
     rentalPackage: null,
   };
+}
+
+/**
+ * Same mobile + same trip + same day within 2 minutes = the same booking sent twice
+ * (double tap, slow network retry). Returns it so the customer gets one booking, one link, one WhatsApp.
+ */
+export async function recentDuplicate(input: BookingInput): Promise<{ id: number; fare: number; advance_amount: number | null } | null> {
+  const c = input.customer;
+  let q = db().from('bookings').select('id,fare,advance_amount')
+    .eq('mobile', c.mobile).eq('pickup_location', input.pickup).eq('pickup_date', c.pickupDate)
+    .eq('booking_type', input.bookingType).eq('car_type', input.carType).neq('status', 'cancelled')
+    .gte('created_at', new Date(Date.now() - 120_000).toISOString());
+  q = input.bookingType === 'local-rental' ? q.is('drop_location', null) : q.eq('drop_location', input.drop!);
+  const { data } = await q.order('id', { ascending: false }).limit(1).maybeSingle();
+  return data ?? null;
 }
 
 export interface CreatedBooking {
@@ -144,8 +159,18 @@ async function preparePayment(booking: BookingForMessage, advanceAmount: number,
       console.error('payment link', err);
     }
   }
-  await Promise.allSettled([
+  const [admin, customer] = await Promise.allSettled([
     sendWhatsApp(settings, adminBooking(settings, booking)),
-    paymentLink ? sendWhatsApp(settings, customerBooking(booking, paymentLink)) : Promise.resolve(false),
+    sendWhatsApp(settings, paymentLink ? customerBooking(booking, paymentLink) : customerBookingNoLink(booking)),
   ]);
+  // On the booking's timeline, so the office sees what already went out (and is asked before resending).
+  const sent = (r: PromiseSettledResult<boolean>) => r.status === 'fulfilled' && r.value;
+  const log = [
+    ...(sent(admin) ? ['Admin alert sent'] : []),
+    ...(sent(customer) ? [paymentLink ? 'Payment link sent' : 'Booking WhatsApp sent'] : []),
+  ].map((detail) => ({ entity: 'booking', entity_id: String(booking.id), action: 'whatsapp', detail }));
+  if (log.length) {
+    const r = await db().from('activity_log').insert(log);
+    if (r.error) console.error('activity log', r.error.message);
+  }
 }
