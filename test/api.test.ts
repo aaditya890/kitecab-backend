@@ -77,9 +77,9 @@ test('customer_booking_enquiry: 10 fields + pay button', () => {
   assert.deepEqual(m.components.button_1, { subtype: 'url', type: 'text', value: 'rzp/AbC12' });
 });
 
-test('kc_booking_received: same 10 fields, no button (no advance link)', () => {
+test('kc_booking_confirm: same 10 fields, no button (no advance link)', () => {
   const m = customerBookingNoLink(booking);
-  assert.equal(m.template, 'kc_booking_received');
+  assert.equal(m.template, 'kc_booking_confirm');
   assert.equal(Object.keys(m.components).length, 10);
   assert.equal(m.components.button_1, undefined);
 });

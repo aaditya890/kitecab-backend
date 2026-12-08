@@ -148,7 +148,7 @@ Browser ──► kitecab-frontend (static prerendered HTML on S3/CloudFront lat
 - Dev DB is seeded from the backup: 2851 bookings, 1660 customers, 1255 routes, plus enquiries and payments.
 - Test bookings #999972–#999976 exist in dev. #999973 and #999974 are cancelled. #999972 is the user's own test and is still open, with an unpaid link.
 
-## Status / TODO (as of 2026-12-03)
+## Status / TODO (as of 2026-12-03, night)
 **Done:**
 - Full rebuild of the site, admin panel and API.
 - Backend live on Vercel with keys set.
@@ -182,15 +182,30 @@ Browser ──► kitecab-frontend (static prerendered HTML on S3/CloudFront lat
 
 **Done 2026-12-03:**
 - `kc_driver_details` approved; `DRIVER_TEMPLATE` switched to it.
-- New fallback `kc_booking_received` (no pay link, for bookings with 0 advance). Submitted to MSG91/Meta on 2026-12-03, status **pending**. Until approved, a 0-advance booking sends no customer WhatsApp (MSG91 rejects it).
+- New fallback `kc_booking_confirm` (no pay link, for bookings with 0 advance; replaces `kc_booking_received`, which had the old call number and could not be edited while pending). Status **pending**. Until approved, a 0-advance booking sends no customer WhatsApp (MSG91 rejects it).
+- Contact number on the site, invoice and template call buttons is now **+91 6263676216** (`site.config.ts`, Settings `support_phone`, seeds). MSG91 sender stays 919009611602. `kc_driver_details` call button edited → back in Meta review; driver WhatsApps fail until it is approved again. Owner's `customer_*` templates still have "Need Help ?" → 9009611602.
+- Dev build (`environment.development.ts`) now uses the Vercel API, because the built-in browser pane cannot reach localhost:3000. `start-api.bat` runs only the local API (uses `npm.cmd`, PowerShell blocks `npm.ps1`).
 - Double-click guards: `/booking` returns the same booking if mobile/route/date/type/car repeat within 2 min (`recentDuplicate`); `new-payment-link` reuses a pending link made <60s ago; admin toast `run()` is single-flight; website widget ignores a second submit.
-- Office booking (admin "New booking") now auto-sends like the website: admin alert + payment link to the customer (or `kc_booking_received` when advance is 0). Field order: Name, Mobile, Email, Passengers, then date/time.
+- Office booking (admin "New booking") now auto-sends like the website: admin alert + payment link to the customer (or `kc_booking_confirm` when advance is 0). Field order: Name, Mobile, Email, Passengers, then date/time.
 - Booking detail: "WhatsApp messages" box shows ✓ Sent / Not sent yet for customer and admins (from activity_log `action='whatsapp'`); every resend asks "already sent… send again?"; driver card shows if details were sent.
 - Admin numbers: 918187962796, 916263676216, 919981271327 (918963952633 removed everywhere).
 - Testing places `testingPickup` → `testingDrop` exist in dev at Rs 5 (all cars). Remove them before launch.
 - Razorpay new webhook created by the owner (old one kept until launch).
 - Root `git-check.bat` writes `git-report.txt` (uses `git -c safe.directory=…` because the repo folders are owned by an old Windows user); `git-push.bat` commits and pushes both repos without `.env`, pnpm files or `.claude/`.
 - Backend 23 tests pass; frontend build + 15 tests pass.
+
+**Done 2026-12-03 (evening) — home page, header, hero:**
+- Home redesign (`features/home/*`): light hero (headline, booking card, numbers strip: routes / towns / 24×7 / advance %); on phones the form and numbers fit the first screen (form top ≈ 263px at 390×844). Service cards with icons and "from ₹" (one way uses `CHEAPEST_FARE`, airport uses `placeStats('Raipur Airport')`), city cards with route counts, car cards, "why KiteCab" cards next to the SEO text. H1, H2s, internal links, FAQ and JSON-LD kept.
+- Booking card search step: pickup, drop, mobile (and package / waiting / km) are separate filled fields (`.kc-box`, `.kc-box-error` in `styles.css`); `+91 |` prefix. Later steps unchanged.
+- Header: desktop "24×7 booking + number" block and yellow "Book a cab" (`/#book`); phones: WhatsApp, Call, menu (40px), logo 42px, all centred on one line; WhatsApp icon hidden below 360px. "Cab" in the logo is gold everywhere (`logo.component.ts`).
+- Animated road under the header (`.kc-road*` in `styles.css`): two side-view taxis with "KC", spinning wheels, headlight; far lane smaller/dimmer. Folds away after scrolling; static for reduce-motion.
+- Phone bottom Call/WhatsApp bar (`mobile-action-bar.component.ts`): hidden at the top of every page, shows only after scrolling past `#book` (or 320px on pages without it). Floating WhatsApp button on md+ screens.
+- Contact page no longer overflows on phones; footer email breaks before "@".
+- Checked: prod build (879 prerendered, sitemap 878 URLs), 15 frontend + 23 backend tests, typechecks, no runtime errors and no sideways scroll on 14 public pages at 320/360/390/768/1280px. Check Price still pushes `conversion` with `AW-17814447196/8BPHCL3KuNMbENzIy65C` (tested with Google scripts blocked). Initial bundle 472 kB (budget 440).
+
+**Next UI task (owner asked, 2026-12-03 night):** on phones, replace the full-width bottom Call/WhatsApp bar with a small, friendly floating Call + WhatsApp button pair that appears after a little scroll (same show-after-form logic as now in `mobile-action-bar.component.ts`; keep the `click_call` / `click_whatsapp` GA events).
+
+**Menu not opening on localhost:4201 (2026-12-03 night):** the dev server showed NG0500 hydration mismatches (old header/footer markup cached after many hot edits), which stop the page from responding. The production build has no hydration errors and the menu opens (checked on /, a route page and /contact-us). Fix: restart `ng serve`, then re-check the menu.
 
 **Go-live checklist (in order):**
 1. Push frontend + backend to `main` (backend push auto-deploys Vercel with the new templates).

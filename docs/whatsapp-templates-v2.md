@@ -13,9 +13,12 @@ The owner prefers his original short emoji templates, so the code (`lib/whatsapp
 | Booking → customer (local rental) | `customer_local_rental_enquiry` | same 10, package in place of drop + button |
 | Advance paid → customer | `customer_advance_payment_enquiry` | name, advance, id |
 | Advance paid → admins | `admin_advance_payment_enquiry` | id, name, mobile, advance |
-| Driver details → customer | `kc_driver_details` (approved; older `kc_driver_assigned` kept as fallback) | name, id, driver, driver mobile, car model, car number, pickup |
+| Driver details → customer | `kc_driver_details` (older `kc_driver_assigned` kept as fallback) | name, id, driver, driver mobile, car model, car number, pickup |
+| Booking → customer, no advance link | `kc_booking_confirm` (pending since 3 Dec 2026) | same 10 as `customer_booking_enquiry`, no Pay button |
 
-`kc_driver_details` (submitted 28 Nov 2026, approved by 3 Dec 2026, same 7 variables, emoji style + "Call KiteCab" button):
+Call buttons: `kc_driver_details` and `kc_booking_confirm` call **+91 6263676216** (changed 3 Dec 2026; `kc_driver_details` went back to Meta review after the edit). `kc_booking_received` is the same text with the old number; it was pending and Meta does not allow editing a pending template, so it was replaced by `kc_booking_confirm` and is not used. The owner's `customer_*` templates still have "Need Help ?" → 9009611602 (also used by the old live site).
+
+`kc_driver_details` (submitted 28 Nov 2026, approved by 3 Dec 2026, call button edited to 6263676216 on 3 Dec 2026, same 7 variables, emoji style + "Call KiteCab" button):
 ```
 Hello {{1}} 👋
 

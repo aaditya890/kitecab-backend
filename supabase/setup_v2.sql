@@ -52,7 +52,7 @@ insert into public.settings (key, value, is_public, description) values
   ('whatsapp_sender',        '"919009611602"',                      false, 'MSG91 integrated WhatsApp number'),
   ('whatsapp_namespace',     '"5f6d7b38_402c_4432_b048_6a2ad7492956"', false, 'MSG91 template namespace'),
   ('admin_whatsapp_numbers', '["918187962796","916263676216"]', false, 'Numbers that receive admin alerts'),
-  ('support_phone',          '"+919009611602"',                     true,  'Call / WhatsApp number shown on site'),
+  ('support_phone',          '"+916263676216"',                     true,  'Call / WhatsApp number shown on site'),
   ('support_email',          '"kitecabtaxiservice@gmail.com"',      true,  'Email shown on site and invoice'),
   ('business',               '{"name":"KiteCab","address":"","gstin":""}', true, 'Invoice header details'),
   ('booking_open',           'true',                                true,  'Master switch: accept online bookings');

@@ -122,12 +122,12 @@ export function customerBooking(b: BookingForMessage, paymentLink: string): Temp
 }
 
 /**
- * kc_booking_received: the same 10 fields, no Pay button — for a booking with no advance link
+ * kc_booking_confirm: the same 10 fields, no Pay button — for a booking with no advance link
  * (advance 0, or the link could not be made). Until Meta approves it the send simply fails.
  */
 export function customerBookingNoLink(b: BookingForMessage): TemplateMessage {
   return {
-    template: 'kc_booking_received',
+    template: 'kc_booking_confirm',
     to: [toWhatsApp(b.mobile)],
     components: body([
       b.customer_name, b.id, typeLabel(b.booking_type), b.car_type, b.pickup_location, dropText(b),
