@@ -188,7 +188,7 @@ Browser ──► kitecab-frontend (static prerendered HTML on S3/CloudFront lat
 - Double-click guards: `/booking` returns the same booking if mobile/route/date/type/car repeat within 2 min (`recentDuplicate`); `new-payment-link` reuses a pending link made <60s ago; admin toast `run()` is single-flight; website widget ignores a second submit.
 - Office booking (admin "New booking") now auto-sends like the website: admin alert + payment link to the customer (or `kc_booking_confirm` when advance is 0). Field order: Name, Mobile, Email, Passengers, then date/time.
 - Booking detail: "WhatsApp messages" box shows ✓ Sent / Not sent yet for customer and admins (from activity_log `action='whatsapp'`); every resend asks "already sent… send again?"; driver card shows if details were sent.
-- Admin numbers: 918187962796, 916263676216, 919981271327 (918963952633 removed everywhere).
+- Admin numbers (final, owner 2026-12-08): 916263676216, 918187962796, 918085329984 — in Settings, `lib/db.ts` default and the SQL seed. (918963952633 and the test number 919981271327 removed.)
 - Testing places `testingPickup` → `testingDrop` exist in dev at Rs 5 (all cars). Remove them before launch.
 - Razorpay new webhook created by the owner (old one kept until launch).
 - Root `git-check.bat` writes `git-report.txt` (uses `git -c safe.directory=…` because the repo folders are owned by an old Windows user); `git-push.bat` commits and pushes both repos without `.env`, pnpm files or `.claude/`.
@@ -206,6 +206,8 @@ Browser ──► kitecab-frontend (static prerendered HTML on S3/CloudFront lat
 **Next UI task (owner asked, 2026-12-03 night):** on phones, replace the full-width bottom Call/WhatsApp bar with a small, friendly floating Call + WhatsApp button pair that appears after a little scroll (same show-after-form logic as now in `mobile-action-bar.component.ts`; keep the `click_call` / `click_whatsapp` GA events).
 
 **Menu not opening on localhost:4201 (2026-12-03 night):** the dev server showed NG0500 hydration mismatches (old header/footer markup cached after many hot edits), which stop the page from responding. The production build has no hydration errors and the menu opens (checked on /, a route page and /contact-us). Fix: restart `ng serve`, then re-check the menu.
+
+**Production DB decision (2026-12-08):** the owner chose to launch on the current project `bnpxmvbylebxjgbuxihe` (KITECAB_TAXI_SERVICE, Seoul). A new Mumbai project was not possible: the free plan allows 2 projects and both slots are used (live `kitecab` + this one). The live project was NOT paused (the old site still runs on it). On 2026-12-08 all bookings, enquiries, customers, payments, follow-ups, status history and booking/enquiry activity were cleared (same as `supabase/dev/clear_old_bookings.sql`). Kept: 205 places, 1,293 routes (incl. testingPickup/testingDrop at Rs 5), 4 rental packages, 6 round-trip rates, settings, admin login, test driver Rahul + car CG10BG9999. Next booking id would be 999988 — on launch day set the sequence above the live site's latest booking id so invoice numbers never repeat, and delete the testing places/routes and the test driver/car. `setup_v2.sql` was rebuilt to include migration 012.
 
 **Go-live checklist (in order):**
 1. Push frontend + backend to `main` (backend push auto-deploys Vercel with the new templates).

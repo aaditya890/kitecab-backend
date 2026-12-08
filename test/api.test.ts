@@ -15,7 +15,7 @@ const settings: Settings = {
   advance_percent: 20,
   whatsapp_sender: '919009611602',
   whatsapp_namespace: '5f6d7b38_402c_4432_b048_6a2ad7492956',
-  admin_whatsapp_numbers: ['918187962796', '916263676216'],
+  admin_whatsapp_numbers: ['916263676216', '918187962796', '918085329984'],
   booking_open: true,
 };
 
