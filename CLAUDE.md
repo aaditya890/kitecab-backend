@@ -209,6 +209,18 @@ Browser ──► kitecab-frontend (static prerendered HTML on S3/CloudFront lat
 
 **Production DB decision (2026-12-08):** the owner chose to launch on the current project `bnpxmvbylebxjgbuxihe` (KITECAB_TAXI_SERVICE, Seoul). A new Mumbai project was not possible: the free plan allows 2 projects and both slots are used (live `kitecab` + this one). The live project was NOT paused (the old site still runs on it). On 2026-12-08 all bookings, enquiries, customers, payments, follow-ups, status history and booking/enquiry activity were cleared (same as `supabase/dev/clear_old_bookings.sql`). Kept: 205 places, 1,293 routes (incl. testingPickup/testingDrop at Rs 5), 4 rental packages, 6 round-trip rates, settings, admin login, test driver Rahul + car CG10BG9999. Next booking id would be 999988 — on launch day set the sequence above the live site's latest booking id so invoice numbers never repeat, and delete the testing places/routes and the test driver/car. `setup_v2.sql` was rebuilt to include migration 012.
 
+**LAUNCHED 2026-12-08 (~23:10 IST) — kitecab.com runs the new site:**
+- Production DB = `bnpxmvbylebxjgbuxihe` (KITECAB_TAXI_SERVICE, Seoul). Cleared of all test bookings/enquiries/customers/payments; booking id sequence set so the first new booking is **1002001** (old site ids were max+1 from 999969, so new ids stay clear of them). Settings: admin numbers 916263676216, 918187962796, 918085329984; support_phone +916263676216.
+- Old live Supabase project `zakyzpxuqdkhrrhgwccn` was **paused by the owner** (restorable for ~90 days). Old Razorpay webhook (kitecab-whatsapp-api) deleted by the owner; only `https://kitecab-backend.vercel.app/api/razorpay-webhook` remains.
+- AWS (account 120569631821): files uploaded by the owner to S3 bucket `kite-cab`, prefix `kite-cab-ui-app/` (old SPA files left in place, harmless). CloudFront distribution `E26DDCQFZXVD5I` (kitecab.com, REST S3 origin, no OAC):
+  - New CloudFront Function `kitecab-index-rewrite` (cloudfront-js-2.0, viewer request on Default (*)): appends `index.html` to `/folder/` and to paths without a file extension, so prerendered pages like `/taxi/raipur-to-bilaspur` work.
+  - Custom error responses: 403 and 404 → `/index.csr.html`, HTTP 200, TTL 0 (admin and unknown URLs render client-side).
+  - Invalidation `/*` done. The staging distribution `E2N5KTVS115VDO` was not touched.
+  - Redeploy = `npm run build` → upload `dist/kitecab-frontend/browser/*` to `s3://kite-cab/kite-cab-ui-app/` → invalidate `/*`.
+- Route 53 zone `kitecab.com` (Z098043191JBBNTFZU17): added a second value to the apex TXT record, `google-site-verification=_HXSaCO-pYr71N5bBOeQwtOryKoUtiVkVmPejVg_CaE` (the old `8hJAChEV…` value kept). Search Console domain property verified; `sitemap.xml` (878 URLs) submitted — first status "Couldn't fetch" is normal, recheck next day.
+- Checked live: all public pages 200 with correct titles, sitemap/robots/favicon/OG image OK, /admin shows the login page, catalog loads from Vercel, no console errors.
+- `index.html` now has a `meta keywords` tag (Chhattisgarh taxi terms); Google tag block unchanged.
+
 **Go-live checklist (in order):**
 1. Push frontend + backend to `main` (backend push auto-deploys Vercel with the new templates).
 2. Test the new templates once: `start-kitecab.bat`, make a TEST booking on localhost:4201, check WhatsApp, cancel it.
