@@ -42,7 +42,7 @@ KiteCab (kitecab.com) is a taxi and cab booking business in **Chhattisgarh plus 
 ```
 Browser ──► kitecab-frontend (static prerendered HTML on S3/CloudFront later)
    │            ├─ public pages: home, /taxi/<from>-to-<to>, /taxi-service/<town>, city pages, policies
-   │            └─ /admin (Supabase Auth login, data via RLS + RPCs)
+   │            └─ /kc-admin-0 (admin panel; was /admin until 2026-12-10. Supabase Auth login, data via RLS + RPCs)
    └─► kitecab-backend on Vercel  https://kitecab-backend.vercel.app/api
             ├─ POST /booking   create booking (RPC create_booking), reply fast, then payment link + WhatsApp in waitUntil
             ├─ GET  /pay-link  ?id&t  (HMAC pay-token) → {status: preparing|ready|paid, paymentLink}
@@ -82,7 +82,7 @@ Browser ──► kitecab-frontend (static prerendered HTML on S3/CloudFront lat
 - **SEO extras:**
   - Sitemap priorities: home 1.0, big cities 0.9, popular routes 0.8, towns 0.7, other routes 0.6.
   - JSON-LD: LocalBusiness, TaxiService AggregateOffer, BreadcrumbList, FAQPage.
-  - OG image: `public/assets/og-kitecab.jpg` (1200×630).
+  - OG image: `public/assets/og-kitecab-2.jpg` (1200×630, phone +91 62636 76216; renamed on 2026-12-10 so WhatsApp/Facebook drop the old preview with 9009611602). `og-kitecab.jpg` holds the same new image for old shares.
 - **SEO goal:** rank #1 in Chhattisgarh and Nagpur for taxi and route searches, beating **CoreCab (core-cab.com)** and **Rahul Travels**. Their sitemaps were studied, and we cover more routes and towns with real fares.
 - **Booking widget** (`features/booking/booking-widget.*`, `shared/.../place-input.component.ts`):
   - Uber-style route card with a swap button.
@@ -132,6 +132,8 @@ Browser ──► kitecab-frontend (static prerendered HTML on S3/CloudFront lat
   | 009 | lead_counts due fix |
   | 010 | staff converted count |
   | 011 | `create_booking(jsonb, jsonb)` security definer, revoked from public/anon/authenticated |
+  | 012 | dashboard top routes leave out cancelled bookings |
+  | 013 | `bookings.co_passengers` (other travellers, one name per line; admin only, printed under the customer's name on the invoice) |
 
   Combined setup and rollback scripts were built with `build-setup.py` → `setup_v2.sql` and `rollback_v2.sql`. Dev-only helpers are in `supabase/dev/`.
 - **Deploy:** Vercel project `aaditya890s-projects/kitecab-backend`, linked to GitHub, so **a push to `main` auto-deploys**. Manual deploy: `npx vercel@48 deploy --prod --yes`.
@@ -245,3 +247,10 @@ Browser ──► kitecab-frontend (static prerendered HTML on S3/CloudFront lat
 - Decide the production DB for launch (new project, maybe Mumbai region) and the booking id sequence.
 - Staff user accounts.
 - Cancel test booking #999972.
+
+## Update 2026-12-10
+- **Admin panel moved to `/kc-admin-0`** (login `/kc-admin-0/login`). `/admin` no longer exists (shows the site 404). The backend API path `/api/admin/resend` is unchanged. robots.txt still lists only the old `/admin`; the new path is deliberately not advertised (admin pages set `noindex`).
+- **Number 9009611602 is MSG91-only** (sender / super admin). It must not appear anywhere customers see. The last place was the share image, now `og-kitecab-2.jpg` with 62636 76216. On 2026-12-10 the "Need Help ?" call button of `customer_booking_enquiry` and `customer_local_rental_enquiry` was changed to 6263676216 (both went back to Meta review); no MSG91 template uses 9009611602 any more.
+- **Co-passengers:** migration 013 (applied on production `bnpxmvbylebxjgbuxihe`). New booking and Edit trip have "Other passengers"; the booking page and the invoice list them one per line under the customer's name, same style, no "With" (invoice: up to 4 names).
+- **Booking widget:** customers may type any pickup/drop (village not in our list). Check price always saves the enquiry (admin WhatsApp + lead, Ads conversion as before); with no fixed fare it shows "Thanks, we've got your request … our team will call you" with Call/WhatsApp buttons. Known places are matched case-insensitively ("raipur" → "Raipur").
+- Also on 2026-12-09/10: admin loaders (top bar + skeleton rows), full booking edit (time picker, waiting-time list), delete for bookings (any, paid payment rows kept) and leads, change-password card in Settings, 270 + 87 legacy bookings (pickup Oct 2026 – launch) imported with their old ids and 284 payments, 7 unused MSG91 templates deleted (8 in use remain).

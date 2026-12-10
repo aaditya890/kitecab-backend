@@ -1469,6 +1469,14 @@ end $$;
 
 commit;
 
+-- ##################### 013_co_passengers.sql #####################
+-- 013: names of the other people travelling on a booking (admin only).
+-- One name per line. Printed under the customer's name on the invoice PDF.
+alter table public.bookings add column if not exists co_passengers text;
+
+comment on column public.bookings.co_passengers is
+  'Other passengers travelling with the customer, one name per line (entered by the office).';
+
 -- ---------- summary (this is what the SQL Editor shows) ---------------------------------------------------
 select 'locations' as tbl, count(*) from public.locations
 union all select 'routes', count(*) from public.routes
