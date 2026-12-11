@@ -6,6 +6,7 @@ import { createPaymentLink } from './razorpay';
 import type { BookingInput } from './validate';
 import { adminBooking, customerBooking, customerBookingNoLink, sendWhatsApp, type BookingForMessage } from './whatsapp';
 
+// Represents a quote for a booking, including the fare and related information.
 export interface Quote {
   fare: number;
   distanceKm: number | null;
